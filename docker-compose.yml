@@ -1,0 +1,9 @@
+# Запуск:  docker compose up -d --build   → страница на http://localhost:8094
+# Остановка: docker compose down
+services:
+  web:
+    build: .
+    container_name: generator-utm-links
+    ports:
+      - "8094:80"
+    restart: unless-stopped

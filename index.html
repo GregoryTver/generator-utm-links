@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Генератор UTM-ссылок команды «Лист и полка»: один адрес страницы, три метки рассылки, проверка перед вставкой в письмо.">
+<title>Генератор UTM-ссылок · «Лист и полка»</title>
+<style>
+[hidden] { display: none !important; }
+
+:root {
+  --paper: #F6F1E7;
+  --card: #FCF9F1;
+  --ink: #182E28;
+  --line: #D5C9B7;
+  --wine: #7A293F;
+  --wine-deep: #5E1F31;
+  --ok: #2C5E43;
+  --field-bg: #FFFEFB;
+  --ink-soft: rgba(24, 46, 40, 0.74);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { color-scheme: light; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.55;
+}
+
+.page {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: clamp(16px, 4vw, 44px);
+}
+
+::selection { background: rgba(122, 41, 63, 0.16); }
+
+/* Шапка редакции */
+.masthead {
+  border-bottom: 3px double var(--ink);
+  padding-bottom: clamp(14px, 2.5vw, 24px);
+}
+
+.kicker {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--wine);
+}
+
+h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  font-size: clamp(1.85rem, 5vw, 2.7rem);
+  line-height: 1.15;
+  margin: 0.3em 0 0.35em;
+}
+
+.lede {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-soft);
+}
+
+/* Две колонки: слева форма, справа результат; на телефоне — одна колонка */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(18px, 3vw, 34px);
+  align-items: start;
+  margin-top: clamp(20px, 3.5vw, 34px);
+}
+
+@media (max-width: 720px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: clamp(18px, 3vw, 30px);
+  box-shadow: 0 2px 14px rgba(24, 46, 40, 0.06);
+}
+
+.panel h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.22rem, 2.4vw, 1.45rem);
+  margin: 0;
+  padding-bottom: 0.45em;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Поля формы */
+.field { margin-top: 1.15em; }
+
+.field > label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3em;
+}
+
+.param {
+  font-family: var(--mono);
+  font-size: 0.74em;
+  font-weight: 400;
+  background: rgba(24, 46, 40, 0.07);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0.08em 0.45em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.field-hint {
+  margin: 0 0 0.45em;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+input[type="text"], textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field-bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.55em 0.65em;
+}
+
+input[type="text"]::placeholder, textarea::placeholder { color: rgba(24, 46, 40, 0.4); }
+
+input[aria-invalid="true"] {
+  border-color: var(--wine);
+  background: #FBF0F0;
+}
+
+.field-error {
+  margin: 0.4em 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--wine);
+}
+
+/* Кнопки */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em;
+  margin-top: 1.5em;
+}
+
+.actions-hint {
+  margin: 0.7em 0 0;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6em 1.05em;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--wine);
+  border-color: var(--wine-deep);
+  color: #FBF7EE;
+}
+.button.primary:hover { background: var(--wine-deep); }
+
+.button.secondary {
+  background: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.button.secondary:hover { background: rgba(24, 46, 40, 0.07); }
+
+.button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+input:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: 3px solid var(--wine);
+  outline-offset: 2px;
+}
+
+/* Готовая ссылка */
+.result-label {
+  display: block;
+  font-weight: 600;
+  margin: 0.6em 0 0.3em;
+}
+
+.result-field {
+  min-height: 6em;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4em 0.9em;
+  margin-top: 0.9em;
+}
+
+.status {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-soft);
+}
+
+.status-ok { color: var(--ok); font-weight: 600; }
+
+/* Сводка меток */
+.summary {
+  margin-top: 1.4em;
+  border-top: 1px dashed var(--line);
+  padding-top: 1.1em;
+}
+
+.summary h3 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.06rem;
+  margin: 0 0 0.4em;
+}
+
+.tag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tag-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.8em;
+  padding: 0.45em 0;
+  border-bottom: 1px dotted var(--line);
+}
+.tag-list li:last-child { border-bottom: none; }
+
+.tag-name { color: var(--ink-soft); }
+
+.tag-name code, .summary code {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  color: var(--ink-soft);
+}
+
+.tag-value {
+  font-size: 1.04rem;
+  overflow-wrap: anywhere;
+}
+
+.tag-check {
+  font-size: 0.85rem;
+  color: var(--ok);
+  margin-left: auto;
+}
+.tag-check.check-fail { color: var(--wine); }
+
+.summary-note {
+  margin: 0.8em 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+/* Подвал и служебные сообщения */
+.colophon {
+  margin-top: clamp(22px, 4vw, 36px);
+  border-top: 1px solid var(--line);
+  padding-top: 0.9em;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.noscript-note {
+  margin: 1em 0 0;
+  padding: 0.8em 1em;
+  border: 1px solid var(--wine);
+  border-radius: 4px;
+  color: var(--wine);
+  background: #FBF0F0;
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <p class="kicker">Команда «Лист и полка» · каталог и рассылки</p>
+    <h1>Генератор UTM-ссылок</h1>
+    <p class="lede">Один адрес страницы и три метки рассылки: соберите ссылку для письма, проверьте сводку меток и скопируйте результат. Остальные параметры исходного адреса и фрагмент после «#» сохраняются.</p>
+  </header>
+
+  <noscript>
+    <p class="noscript-note">Для сборки ссылки нужен включённый JavaScript. Страница работает локально, без сети.</p>
+  </noscript>
+
+  <main class="layout">
+
+    <form id="utm-form" class="panel" novalidate>
+      <h2>Данные ссылки</h2>
+
+      <div class="field">
+        <label for="page-address">Адрес страницы</label>
+        <p class="field-hint">Полный адрес из каталога — обязательно с http:// или https://.</p>
+        <input type="text" id="page-address" name="page-address" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/…">
+        <p class="field-error" id="error-address" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="utm-source">Источник <span class="param">utm_source</span></label>
+        <p class="field-hint">Откуда пришёл человек.</p>
+        <input type="text" id="utm-source" name="utm_source" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="newsletter">
+        <p class="field-error" id="error-source" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="utm-medium">Канал <span class="param">utm_medium</span></label>
+        <p class="field-hint">Каким способом человек получил ссылку.</p>
+        <input type="text" id="utm-medium" name="utm_medium" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="email">
+        <p class="field-error" id="error-medium" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="utm-campaign">Кампания <span class="param">utm_campaign</span></label>
+        <p class="field-hint">Название выпуска или подборки.</p>
+        <input type="text" id="utm-campaign" name="utm_campaign" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="november">
+        <p class="field-error" id="error-campaign" hidden></p>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="preset-button" class="button secondary">Параметры ноябрьского письма</button>
+        <button type="submit" class="button primary">Собрать ссылку</button>
+      </div>
+      <p class="actions-hint">Пресет подставит newsletter, email и november и сохранит адрес из формы. Собрать ссылку можно и клавишей Enter в любом поле.</p>
+    </form>
+
+    <section class="panel" aria-labelledby="result-title">
+      <h2 id="result-title">Готовая ссылка</h2>
+
+      <label class="result-label" for="result-link">Адрес для письма</label>
+      <textarea id="result-link" class="result-field" rows="3" readonly spellcheck="false" placeholder="Ссылка появится здесь после сборки." aria-describedby="copy-status"></textarea>
+
+      <div class="copy-row">
+        <button type="button" id="copy-button" class="button secondary" disabled>Скопировать ссылку</button>
+        <p id="copy-status" class="status" role="status"></p>
+      </div>
+
+      <div id="summary" class="summary" hidden>
+        <h3>Метки кампании</h3>
+        <ul class="tag-list">
+          <li>
+            <span class="tag-name">Источник · <code>utm_source</code></span>
+            <strong class="tag-value" id="sum-source"></strong>
+            <span class="tag-check" id="check-source"></span>
+          </li>
+          <li>
+            <span class="tag-name">Канал · <code>utm_medium</code></span>
+            <strong class="tag-value" id="sum-medium"></strong>
+            <span class="tag-check" id="check-medium"></span>
+          </li>
+          <li>
+            <span class="tag-name">Кампания · <code>utm_campaign</code></span>
+            <strong class="tag-value" id="sum-campaign"></strong>
+            <span class="tag-check" id="check-campaign"></span>
+          </li>
+        </ul>
+        <p id="summary-note" class="summary-note"></p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="colophon">
+    Ссылка собирается прямо в браузере — средствами URL и URLSearchParams, без обращения к странице назначения. Оформление и обработка живут в этом одном файле, страница открывается локально, с диска.
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var UTM_META = [
+    { key: 'source',   param: 'utm_source',   empty: 'Укажите источник — значение попадёт в utm_source.' },
+    { key: 'medium',   param: 'utm_medium',   empty: 'Укажите канал — значение попадёт в utm_medium.' },
+    { key: 'campaign', param: 'utm_campaign', empty: 'Укажите кампанию — значение попадёт в utm_campaign.' }
+  ];
+
+  var inputs = {
+    address:  document.getElementById('page-address'),
+    source:   document.getElementById('utm-source'),
+    medium:   document.getElementById('utm-medium'),
+    campaign: document.getElementById('utm-campaign')
+  };
+  var errorEls = {
+    address:  document.getElementById('error-address'),
+    source:   document.getElementById('error-source'),
+    medium:   document.getElementById('error-medium'),
+    campaign: document.getElementById('error-campaign')
+  };
+  var sumEls = {
+    source:   document.getElementById('sum-source'),
+    medium:   document.getElementById('sum-medium'),
+    campaign: document.getElementById('sum-campaign')
+  };
+  var checkEls = {
+    source:   document.getElementById('check-source'),
+    medium:   document.getElementById('check-medium'),
+    campaign: document.getElementById('check-campaign')
+  };
+
+  var form = document.getElementById('utm-form');
+  var presetButton = document.getElementById('preset-button');
+  var resultField = document.getElementById('result-link');
+  var copyButton = document.getElementById('copy-button');
+  var copyStatus = document.getElementById('copy-status');
+  var summaryBox = document.getElementById('summary');
+  var summaryNote = document.getElementById('summary-note');
+
+  function showFieldError(key, message) {
+    errorEls[key].textContent = message;
+    errorEls[key].hidden = false;
+    inputs[key].setAttribute('aria-invalid', 'true');
+    inputs[key].setAttribute('aria-describedby', errorEls[key].id);
+  }
+
+  function clearFieldError(key) {
+    errorEls[key].textContent = '';
+    errorEls[key].hidden = true;
+    inputs[key].removeAttribute('aria-invalid');
+    inputs[key].removeAttribute('aria-describedby');
+  }
+
+  /* Убираем прошлый результат: ссылку, сводку и статус копирования. */
+  function resetOutcome() {
+    resultField.value = '';
+    copyButton.disabled = true;
+    copyStatus.textContent = '';
+    copyStatus.classList.remove('status-ok');
+    summaryBox.hidden = true;
+    summaryNote.textContent = '';
+    UTM_META.forEach(function (meta) {
+      sumEls[meta.key].textContent = '';
+      checkEls[meta.key].textContent = '';
+      checkEls[meta.key].classList.remove('check-fail');
+    });
+  }
+
+  /* Три проверки адреса: схема http(s), разбор браузером, имя хоста. */
+  function validateAddress(raw) {
+    if (!raw) {
+      return 'Укажите адрес страницы — это обязательное поле.';
+    }
+    if (!/^https?:\/\//i.test(raw)) {
+      return 'Адрес должен начинаться с http:// или https:// — сейчас он начинается иначе.';
+    }
+    var parsed = null;
+    try { parsed = new URL(raw); } catch (err) { parsed = null; }
+    if (!parsed) {
+      return 'Браузер не смог разобрать этот адрес как URL. Проверьте опечатки в домене и лишние символы.';
+    }
+    if (!parsed.hostname) {
+      return 'В адресе нет имени хоста: сразу после http:// или https:// должен стоять домен.';
+    }
+    return '';
+  }
+
+  /* Ручное редактирование любого поля убирает прошлую ссылку, сводку и статус копирования. */
+  Object.keys(inputs).forEach(function (key) {
+    inputs[key].addEventListener('input', function () {
+      resetOutcome();
+      clearFieldError(key);
+    });
+  });
+
+  /* Пресет ноябрьского письма: подставить три значения, адрес не трогать. */
+  presetButton.addEventListener('click', function () {
+    inputs.source.value = 'newsletter';
+    inputs.medium.value = 'email';
+    inputs.campaign.value = 'november';
+    clearFieldError('source');
+    clearFieldError('medium');
+    clearFieldError('campaign');
+    resetOutcome();
+  });
+
+  /* Сборка ссылки по кнопке «Собрать ссылку» (и по Enter в поле формы). */
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+
+    var invalidKeys = [];
+    var address = inputs.address.value.trim();
+    var values = { address: address };
+
+    var addressError = validateAddress(address);
+    if (addressError) {
+      showFieldError('address', addressError);
+      invalidKeys.push('address');
+    } else {
+      clearFieldError('address');
+    }
+
+    UTM_META.forEach(function (meta) {
+      var value = inputs[meta.key].value.trim();
+      values[meta.key] = value;
+      if (!value) {
+        showFieldError(meta.key, meta.empty);
+        invalidKeys.push(meta.key);
+      } else {
+        clearFieldError(meta.key);
+      }
+    });
+
+    if (invalidKeys.length > 0) {
+      resetOutcome();
+      inputs[invalidKeys[0]].focus();
+      return;
+    }
+
+    var url = null;
+    try { url = new URL(address); } catch (err) { url = null; }
+    if (!url) {
+      showFieldError('address', 'Не удалось построить ссылку из этого адреса. Проверьте его ещё раз.');
+      resetOutcome();
+      inputs.address.focus();
+      return;
+    }
+
+    /* set() заменяет все старые значения одноимённого параметра одним новым;
+       остальные параметры, включая повторы и пустые, остаются как были. */
+    UTM_META.forEach(function (meta) {
+      url.searchParams.set(meta.param, values[meta.key]);
+    });
+    var finalUrl = url.href;
+
+    /* Проверяемая сводка: заново разбираем собранную ссылку. */
+    var check = null;
+    try { check = new URL(finalUrl); } catch (err) { check = null; }
+    if (check) {
+      UTM_META.forEach(function (meta) {
+        var found = check.searchParams.getAll(meta.param);
+        var ok = found.length === 1 && found[0] === values[meta.key];
+        sumEls[meta.key].textContent = values[meta.key];
+        checkEls[meta.key].textContent = ok ? 'встречается в ссылке 1 раз ✓' : 'проверка не прошла ✗';
+        checkEls[meta.key].classList.toggle('check-fail', !ok);
+      });
+
+      var others = Array.from(check.searchParams.keys()).length - UTM_META.length;
+      var notes = [];
+      notes.push(others > 0
+        ? 'Остальные параметры сохранены со всеми значениями — ' + others + ' шт., повторы учтены.'
+        : 'Дополнительных параметров в исходном адресе не было.');
+      notes.push(check.hash
+        ? 'Фрагмент после «#» сохранён: ' + check.hash
+        : 'Фрагмента после «#» в адресе не было.');
+      summaryNote.textContent = notes.join(' ');
+    }
+
+    /* Возвращаем в поля значения без внешних пробелов — введённые данные сохранены. */
+    inputs.address.value = address;
+    UTM_META.forEach(function (meta) {
+      inputs[meta.key].value = values[meta.key];
+    });
+
+    resultField.value = finalUrl;
+    copyButton.disabled = false;
+    summaryBox.hidden = false;
+    resultField.focus();
+    resultField.select();
+  });
+
+  /* Копирование: сначала Clipboard API, при отказе — выделение и execCommand. */
+  function copyBySelection(text) {
+    var copied = false;
+    try {
+      resultField.focus();
+      resultField.select();
+      if (typeof resultField.setSelectionRange === 'function') {
+        resultField.setSelectionRange(0, text.length);
+      }
+      copied = document.execCommand('copy');
+    } catch (err) {
+      copied = false;
+    }
+    return copied;
+  }
+
+  function copyWithFallback(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return copyBySelection(text); }
+      );
+    }
+    return Promise.resolve(copyBySelection(text));
+  }
+
+  copyButton.addEventListener('click', function () {
+    var text = resultField.value;
+    if (!text) { return; }
+    copyStatus.textContent = '';
+    copyStatus.classList.remove('status-ok');
+    copyWithFallback(text).then(function (copied) {
+      if (copied) {
+        copyStatus.textContent = 'Скопировано: ссылка в буфере обмена.';
+        copyStatus.classList.add('status-ok');
+      } else {
+        copyStatus.textContent = 'Автоматическое копирование недоступно. Ссылка выделена в поле выше — скопируйте её вручную (Ctrl+C, на Mac ⌘C).';
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
